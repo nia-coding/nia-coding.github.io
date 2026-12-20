@@ -1,0 +1,6 @@
+﻿menu:
+  Home: / || fa fa-home
+  About: /about/ || fa fa-user
+  tags: /tags/ || fa fa-tags
+  Archives: /archives/ || fa fa-archive
+  发布: /publish/ || fa fa-pen
