@@ -1,0 +1,61 @@
+﻿name: Publish blog
+run-name: Publish ${{ inputs.article || 'site' }}
+on:
+  workflow_dispatch:
+    inputs:
+      article:
+        description: Draft filename (empty rebuilds the site)
+        required: false
+        type: string
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: blog-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prepare selected article
+        env:
+          ARTICLE: ${{ inputs.article }}
+        run: node publishing/prepare.cjs
+      - run: npm ci
+      - run: npm run build
+      - name: Preserve encrypted articles
+        run: node publishing/preserve.cjs
+      - name: Save published article
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add source/_posts
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish selected article'
+            git push origin HEAD:source
+          fi
+      - name: Update public branch without rewriting history
+        run: |
+          git fetch origin main
+          git worktree add /tmp/blog-public origin/main
+          rsync -a --delete --exclude=.git --exclude=.github public/ /tmp/blog-public/
+          cd /tmp/blog-public
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish blog via Actions'
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
